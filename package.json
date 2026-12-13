@@ -1,0 +1,21 @@
+{
+  "name": "opentalk-license-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker + D1 licensing, developer accounts, HKDF key wrapping, and Android Key Attestation server for OpenTalk OTPL2 protected plugins and tools.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/worker.test.mjs",
+    "secrets:generate": "node scripts/generate-secrets.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply opentalk-licenses --local",
+    "db:migrate:remote": "wrangler d1 migrations apply opentalk-licenses --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260401.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.10.0"
+  }
+}

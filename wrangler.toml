@@ -1,0 +1,25 @@
+name = "opentalk-license-worker"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+[vars]
+APP_PACKAGE_NAME = "com.opentalk.screenreader"
+LEASE_TTL_HOURS = "72"
+SESSION_TTL_HOURS = "720"
+CHALLENGE_TTL_SECONDS = "120"
+RESET_TTL_SECONDS = "600"
+GOOGLE_ATTESTATION_ROOTS_URL = "https://android.googleapis.com/attestation/root"
+GOOGLE_ATTESTATION_STATUS_URL = "https://android.googleapis.com/attestation/status"
+
+# Después de ejecutar `wrangler d1 create opentalk-licenses`, reemplaza database_id con el ID real:
+[[d1_databases]]
+binding = "DB"
+database_name = "opentalk-licenses"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Secretos obligatorios (configurar con `wrangler secret put <NOMBRE>`, NUNCA guardar aquí):
+# - KEK_HEX                    : Clave AES-256 en hex (64 caracteres hex) para cifrar dev_secret en D1
+# - PASSWORD_PEPPER            : Secreto aleatorio (64+ caracteres hex) mezclado con hashes de contraseñas y tokens
+# - SERVER_SIGNING_PRIVATE_JWK : Clave privada ECDSA P-256 en JSON JWK para firmar pases de licencia
+# - ALLOWED_APK_DIGESTS        : Lista separada por comas de hashes SHA-256 hex del certificado de firma del APK de OpenTalk
