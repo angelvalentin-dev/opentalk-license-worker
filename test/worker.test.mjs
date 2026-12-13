@@ -557,14 +557,15 @@ test("End-to-end Worker flow: developer auth, recovery, scoped & wildcard licens
     {
       scope: "*",
       expires_at: 0,
-      max_devices: 2,
+      max_devices: 0,
       strict_attestation: false,
-      label: "VIP Todo Incluido",
+      label: "VIP Todo Incluido (ilimitados)",
     },
     sessionToken
   );
   assert.equal(wildcardLicRes.status, 201);
   const wildcardLic = (await wildcardLicRes.json()).license;
+  assert.equal(wildcardLic.max_devices, 0);
 
   // 5. Device 1 tries activating strict license WITHOUT attestation -> rejected 403
   const dev1Keys = nodeCrypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicExponent: 65537 });
@@ -664,6 +665,22 @@ test("End-to-end Worker flow: developer auth, recovery, scoped & wildcard licens
   const wildToolDek = await unwrapRsaOaepSha256Mgf1Sha1(dev1Keys.privateKey, fromBase64(wildToolLease.wrapped_dek));
   assert.deepEqual(wildToolDek, await deriveModuleDek(devSecret, saltTool, devId, "mi_herramienta"));
   assert.notEqual(toHex(wildToolDek), toHex(expectedDek));
+
+  // Verify max_devices = 0 allows unlimited distinct devices
+  for (let d = 0; d < 2; d++) {
+    const extraKeys = nodeCrypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicExponent: 65537 });
+    const extraPub = new Uint8Array(extraKeys.publicKey.export({ type: "spki", format: "der" }));
+    const extraCh = await (await post("/v1/challenge", {})).json();
+    const extraRes = await post("/v1/activate", {
+      token: wildcardLic.token,
+      dev_id: devId,
+      module_id: "mi_herramienta",
+      salt_b64: toBase64(saltTool),
+      device_pub_spki_b64: toBase64(extraPub),
+      challenge_id: extraCh.challenge_id,
+    });
+    assert.equal(extraRes.status, 200);
+  }
 
   // 9. Device limit (max_devices = 1) blocks Device 2 until Device 1 is unlinked
   const dev2Keys = nodeCrypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicExponent: 65537 });

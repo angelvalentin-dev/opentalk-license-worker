@@ -543,9 +543,9 @@ async function handleCreateLicense(request: Request, env: Env, now: number): Pro
   }
   const expiresAt = Math.trunc(expiresAtRaw);
 
-  const maxDevicesRaw = body.max_devices ?? 1;
-  if (typeof maxDevicesRaw !== "number" || !Number.isInteger(maxDevicesRaw) || maxDevicesRaw < 1 || maxDevicesRaw > 100) {
-    throw new HttpError(400, "invalid_max_devices", "max_devices debe ser un entero entre 1 y 100.");
+  const maxDevicesRaw = body.max_devices ?? 0;
+  if (typeof maxDevicesRaw !== "number" || !Number.isInteger(maxDevicesRaw) || maxDevicesRaw < 0 || maxDevicesRaw > 10_000) {
+    throw new HttpError(400, "invalid_max_devices", "max_devices debe ser 0 (ilimitados) o un entero entre 1 y 10000.");
   }
 
   const strictAttestation = body.strict_attestation === undefined ? 1 : body.strict_attestation ? 1 : 0;
@@ -669,8 +669,8 @@ async function handleUpdateLicense(request: Request, env: Env, licenseId: string
   }
   let nextMaxDevices = existing.max_devices;
   if (body.max_devices !== undefined) {
-    if (typeof body.max_devices !== "number" || !Number.isInteger(body.max_devices) || body.max_devices < 1 || body.max_devices > 100) {
-      throw new HttpError(400, "invalid_max_devices", "max_devices debe estar entre 1 y 100.");
+    if (typeof body.max_devices !== "number" || !Number.isInteger(body.max_devices) || body.max_devices < 0 || body.max_devices > 10_000) {
+      throw new HttpError(400, "invalid_max_devices", "max_devices debe ser 0 (ilimitados) o estar entre 1 y 10000.");
     }
     nextMaxDevices = body.max_devices;
   }
@@ -842,16 +842,18 @@ async function handleIssueLease(request: Request, env: Env, now: number): Promis
       .bind(now, attestationLevel, license.license_id, deviceFp)
       .run();
   } else {
-    const countRow = await env.DB.prepare("SELECT COUNT(*) as cnt FROM activations WHERE license_id = ?")
-      .bind(license.license_id)
-      .first<{ cnt: number }>();
-    const currentCount = Number(countRow?.cnt ?? 0);
-    if (currentCount >= license.max_devices) {
-      throw new HttpError(
-        403,
-        "device_limit_reached",
-        "Esta licencia ya alcanzó su límite máximo de dispositivos."
-      );
+    if (license.max_devices > 0) {
+      const countRow = await env.DB.prepare("SELECT COUNT(*) as cnt FROM activations WHERE license_id = ?")
+        .bind(license.license_id)
+        .first<{ cnt: number }>();
+      const currentCount = Number(countRow?.cnt ?? 0);
+      if (currentCount >= license.max_devices) {
+        throw new HttpError(
+          403,
+          "device_limit_reached",
+          "Esta licencia ya alcanzó su límite máximo de dispositivos."
+        );
+      }
     }
     await env.DB.prepare(
       "INSERT INTO activations (license_id, device_fp, attestation_level, activated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)"
